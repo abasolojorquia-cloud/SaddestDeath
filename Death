@@ -1,0 +1,77 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- SETTINGS
+local AIM_ASSIST_STRENGTH = 0.2     -- 0.1 = smooth, 1 = instant snap
+local MAX_DISTANCE = 200           -- Max distance to lock on
+local MAX_ANGLE = 30               -- Max angle from screen center
+local aimAssistEnabled = false
+
+-- UI Button for Mobile
+local function createToggleButton()
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "AimAssistUI"
+    gui.ResetOnSpawn = false
+    gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(0, 140, 0, 50)
+    button.Position = UDim2.new(1, -160, 1, -80)
+    button.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.Text = "Aim Assist: OFF"
+    button.Font = Enum.Font.SourceSansBold
+    button.TextSize = 18
+    button.Parent = gui
+
+    button.MouseButton1Click:Connect(function()
+        aimAssistEnabled = not aimAssistEnabled
+        button.Text = aimAssistEnabled and "Aim Assist: ON" or "Aim Assist: OFF"
+        button.BackgroundColor3 = aimAssistEnabled and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(255, 50, 50)
+    end)
+end
+
+-- Get nearest enemy head
+local function getNearestTargetHead()
+    local closest = nil
+    local smallestAngle = MAX_ANGLE
+
+    local camPos = Camera.CFrame.Position
+    local camLook = Camera.CFrame.LookVector
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+            local head = player.Character.Head
+            local dirToHead = (head.Position - camPos).Unit
+            local angle = math.deg(math.acos(camLook:Dot(dirToHead)))
+            local distance = (head.Position - camPos).Magnitude
+
+            if angle < smallestAngle and distance <= MAX_DISTANCE then
+                smallestAngle = angle
+                closest = head
+            end
+        end
+    end
+
+    return closest
+end
+
+-- Continuously adjust camera when enabled
+RunService.RenderStepped:Connect(function()
+    if aimAssistEnabled then
+        local target = getNearestTargetHead()
+        if target then
+            local camPos = Camera.CFrame.Position
+            local targetDir = (target.Position - camPos).Unit
+            local newLook = Camera.CFrame.LookVector:Lerp(targetDir, AIM_ASSIST_STRENGTH)
+            Camera.CFrame = CFrame.new(camPos, camPos + newLook)
+        end
+    end
+end)
+
+-- Initialize the toggle button
+createToggleButton()
